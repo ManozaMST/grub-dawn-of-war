@@ -1,0 +1,56 @@
+name: Bug report
+description: The theme or the installer doesn't work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for reporting! A photo of the boot screen helps a lot.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you expect, and what did you see instead?
+    validations:
+      required: true
+  - type: input
+    id: distro
+    attributes:
+      label: Distribution and GRUB version
+      placeholder: Arch Linux, GRUB 2.12 (grub-install --version)
+    validations:
+      required: true
+  - type: input
+    id: resolution
+    attributes:
+      label: Display resolution and installed variant
+      placeholder: 2560x1440 display, 2560x1440 variant
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Installer mode
+      options:
+        - auto (grub-mkconfig)
+        - manual (hand-written grub.cfg)
+        - installed by hand
+    validations:
+      required: true
+  - type: dropdown
+    id: firmware
+    attributes:
+      label: Firmware
+      options:
+        - UEFI
+        - Legacy BIOS
+  - type: textarea
+    id: output
+    attributes:
+      label: Installer output
+      description: Paste the output of `sudo bash install.sh`, if relevant.
+      render: shell
+  - type: textarea
+    id: videoinfo
+    attributes:
+      label: videoinfo
+      description: Press `c` in the GRUB menu and run `videoinfo`. Paste or photograph the output if the layout is off.

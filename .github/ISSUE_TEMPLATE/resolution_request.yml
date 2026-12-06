@@ -1,0 +1,21 @@
+name: Resolution request
+description: Ask for a variant for a display resolution that isn't supported yet
+labels: [resolution]
+body:
+  - type: input
+    id: resolution
+    attributes:
+      label: Resolution
+      placeholder: 3440x1440
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Display or laptop model
+      placeholder: Framework Laptop 13 (2256x1504)
+  - type: textarea
+    id: videoinfo
+    attributes:
+      label: videoinfo
+      description: Press `c` in the GRUB menu and run `videoinfo`, then paste the list of modes your firmware offers.
