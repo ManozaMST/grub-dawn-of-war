@@ -9,14 +9,18 @@
 #
 #  Every file it changes is backed up first, and everything it adds sits
 #  between "dow-theme" markers, so --uninstall can remove it cleanly.
+#  If any step fails (or you press Ctrl+C), every change made so far is
+#  rolled back.
 #
 set -euo pipefail
 
-VERSION="1.2"
+VERSION="1.3"
 THEME_NAME="dow"
 MARK_BEGIN="### BEGIN dow-theme ###"
 MARK_END="### END dow-theme ###"
 DISABLED_PREFIX="#dow-theme-disabled# "
+OWNER_FILE=".installed-by-dow-theme"   # marks theme directories this installer created
+HOOK_TAG="# Dawn of War GRUB theme: console window background."
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 THEMES_DIR="$SCRIPT_DIR/themes"
@@ -29,6 +33,7 @@ GRUB_DIR="${GRUB_DIR:-}"
 DEFAULT_GRUB="${DEFAULT_GRUB:-/etc/default/grub}"
 GRUBD_DIR="${GRUBD_DIR:-/etc/grub.d}"
 SYSFS_DRM="${SYSFS_DRM:-/sys/class/drm}"
+LOCK_FILE="${LOCK_FILE:-/run/lock/dow-theme-install.lock}"
 HOOK_NAME="06_dow_theme"
 
 MODE=""
@@ -85,11 +90,95 @@ confirm() {
     [[ "$reply" =~ ^[Yy]([Ee][Ss])?$ ]]
 }
 
+# Free backup name: never overwrite an earlier backup.
+backup_name() {
+    local b="$1.bak-$STAMP" n=1
+    while [[ -e "$b" ]]; do b="$1.bak-$STAMP-$n"; n=$((n + 1)); done
+    echo "$b"
+}
+
 backup() {
     [[ -e "$1" ]] || return 0
-    cp -a "$1" "$1.bak-$STAMP"
-    info "Backup: $1.bak-$STAMP"
+    local b
+    b="$(backup_name "$1")"
+    cp -a "$1" "$b"
+    undo restore "$1" "$b"
+    info "Backup: $b"
 }
+
+# ----------------------------------------------------------- transaction ----
+# Each change registers how to undo it. On any failure (or Ctrl+C) the EXIT
+# trap replays the list backwards, so GRUB is left exactly as it was.
+UNDO=()
+TXN=0
+undo() { local IFS=$'\x1f'; UNDO+=("$*"); }
+
+begin_txn() {
+    TXN=1
+    trap 'exit 130' INT TERM
+    trap rollback EXIT
+}
+
+commit_txn() { TXN=0; UNDO=(); }
+
+rollback() {
+    local rc=$? i op a b
+    (( TXN && rc != 0 )) || return 0
+    TXN=0
+    trap - ERR
+    set +e
+    warn "installation failed, undoing every change made so far..."
+    for (( i = ${#UNDO[@]} - 1; i >= 0; i-- )); do
+        IFS=$'\x1f' read -r op a b <<< "${UNDO[i]}"
+        case "$op" in
+            restore) cp -a "$b" "$a" && rm -f "$b" && info "Restored $a" ;;
+            remove)  safe_remove "$a" && info "Removed $a" ;;
+            unhook)  rm -f "$a" && info "Removed $a" ;;
+            move)    mv "$b" "$a" && info "Moved $b back to $a" ;;
+        esac
+    done
+    warn "everything is back as it was."
+    if [[ "$MODE" == auto ]]; then info "grub.cfg was not replaced: grub-mkconfig only writes it after a successful run."; fi
+    exit "$rc"
+}
+
+# Only one installer at a time.
+take_lock() {
+    command -v flock >/dev/null 2>&1 || return 0
+    mkdir -p "$(dirname "$LOCK_FILE")" 2>/dev/null || true
+    exec 9> "$LOCK_FILE" || return 0
+    flock -n 9 || die "another install.sh is already running (lock: $LOCK_FILE)"
+}
+
+# ------------------------------------------------------------ safe paths ----
+themes_root() { realpath -m -- "$GRUB_DIR/themes"; }
+
+# A theme directory is ours if we marked it, or if it is the Dawn of War theme
+# installed by v1.0-v1.2 (which had no marker yet).
+is_our_theme() {
+    [[ -d "$1" && ! -L "$1" ]] || return 1
+    [[ -f "$1/$OWNER_FILE" ]] && return 0
+    [[ -f "$1/theme.txt" ]] && grep -q 'Dawn of War' "$1/theme.txt"
+}
+
+# rm -rf, but only for our own theme directory (or its backups) right inside
+# $GRUB_DIR/themes, never through a symlink.
+safe_remove() {
+    local p="$1" real root
+    [[ -e "$p" || -L "$p" ]] || return 0
+    real="$(realpath -m -- "$p")"; root="$(themes_root)"
+    case "$real" in
+        "$root/$THEME_NAME"|"$root/$THEME_NAME".bak-*) ;;
+        *) warn "refusing to remove $p: not the theme directory"; return 1 ;;
+    esac
+    [[ "$(dirname "$real")" == "$root" && "$real" == "$(realpath -m -- "$(dirname "$p")")/$(basename "$p")" ]] \
+        || { warn "refusing to remove $p: path goes through a symlink"; return 1; }
+    is_our_theme "$p" || { warn "refusing to remove $p: it was not installed by this installer"; return 1; }
+    rm -rf -- "$p"
+}
+
+# The hook is ours if it carries our tag line.
+is_our_hook() { grep -qF "$HOOK_TAG" "$1" 2>/dev/null; }
 
 # ------------------------------------------------------------------ args ----
 while (( $# )); do
@@ -181,7 +270,7 @@ pick_variant() {
     for v in $(variants); do
         vw="${v%x*}"; vh="${v#*x}"
         # score: aspect difference first (in 1/100), then prefer the largest that fits
-        score=$(( ( (vw * 100 / vh) - (w * 100 / h) ) ))
+        score=$(( (vw * 100 / vh) - (w * 100 / h) ))
         score=$(( (score < 0 ? -score : score) * 100000 ))
         if (( vw <= w && vh <= h )); then score=$(( score + (h - vh) )); else score=$(( score + 50000 + vh - h )); fi
         if [[ -z "$bestscore" ]] || (( score < bestscore )); then best="$v"; bestscore="$score"; fi
@@ -212,7 +301,7 @@ choose_variant() {
             echo "Could not detect your display resolution. Available variants:"
             i=0; for v in $list; do i=$((i + 1)); echo "  $i) $v"; done
             read -r -p "Pick one [1-$i]: " reply || true
-            [[ "$reply" =~ ^[0-9]+$ ]] && (( reply >= 1 && reply <= i )) || die "no variant chosen"
+            if ! [[ "$reply" =~ ^[0-9]+$ ]] || (( reply < 1 || reply > i )); then die "no variant chosen"; fi
             RES="$(sed -n "${reply}p" <<< "$list")"
         fi
     fi
@@ -223,13 +312,33 @@ choose_variant() {
 copy_theme() {
     local dest="$GRUB_DIR/themes/$THEME_NAME"
     [[ -f "$SRC_THEME/theme.txt" ]] || die "theme files not found in $SRC_THEME"
+    local bak
     mkdir -p "$GRUB_DIR/themes"
-    if [[ -d "$dest" ]]; then
-        mv "$dest" "$dest.bak-$STAMP"
-        info "Previous theme moved to $dest.bak-$STAMP"
+    [[ ! -L "$dest" ]] || die "$dest is a symlink. Remove it yourself, then run the installer again."
+    if [[ -e "$dest" ]]; then
+        bak="$(backup_name "$dest")"
+        mv "$dest" "$bak"
+        undo move "$dest" "$bak"
+        info "Previous theme moved to $bak"
     fi
-    cp -r "$SRC_THEME" "$dest"
+    undo remove "$dest"
+    mkdir "$dest"
+    : > "$dest/$OWNER_FILE"          # mark it first, so a rollback can always remove it
+    cp -r "$SRC_THEME/." "$dest/"
     info "Theme copied to $dest"
+}
+
+# After a successful install keep just the newest backup of our own theme.
+prune_theme_backups() {
+    local keep="" d
+    for d in "$GRUB_DIR/themes/$THEME_NAME".bak-*; do
+        if [[ -d "$d" ]] && is_our_theme "$d" && [[ "$d" > "$keep" ]]; then keep="$d"; fi
+    done
+    for d in "$GRUB_DIR/themes/$THEME_NAME".bak-*; do
+        [[ -d "$d" && "$d" != "$keep" ]] || continue
+        is_our_theme "$d" && safe_remove "$d" && info "Removed old backup $d"
+    done
+    return 0
 }
 
 # Remove everything between the markers (inclusive) from a file.
@@ -249,7 +358,11 @@ auto_install() {
     [[ -f "$DEFAULT_GRUB" ]] || die "$DEFAULT_GRUB not found. Is this a grub-mkconfig setup? Try --manual."
     [[ -d "$GRUBD_DIR" ]] || die "$GRUBD_DIR not found. Is this a grub-mkconfig setup? Try --manual."
     mkconfig="$(find_mkconfig)" || die "grub-mkconfig not found. Try --manual."
+    if [[ -e "$GRUBD_DIR/$HOOK_NAME" ]] && ! is_our_hook "$GRUBD_DIR/$HOOK_NAME"; then
+        die "$GRUBD_DIR/$HOOK_NAME exists and was not created by this installer. Rename it, then run the installer again."
+    fi
 
+    begin_txn
     copy_theme
     backup "$DEFAULT_GRUB"
 
@@ -257,9 +370,11 @@ auto_install() {
     auto_restore_default_grub
 
     for key in "${AUTO_KEYS[@]}"; do
-        sed -i -E "s|^([[:space:]]*${key}=)|${DISABLED_PREFIX}\\1|" "$DEFAULT_GRUB"
+        sed -i -E "s|^([[:space:]]*(export[[:space:]]+)?${key}=)|${DISABLED_PREFIX}\\1|" "$DEFAULT_GRUB"
     done
-    [[ -n "$TIMEOUT" ]] && sed -i -E "s|^([[:space:]]*GRUB_TIMEOUT=)|${DISABLED_PREFIX}\\1|" "$DEFAULT_GRUB"
+    if [[ -n "$TIMEOUT" ]]; then
+        sed -i -E "s|^([[:space:]]*(export[[:space:]]+)?GRUB_TIMEOUT=)|${DISABLED_PREFIX}\\1|" "$DEFAULT_GRUB"
+    fi
 
     {
         echo
@@ -270,16 +385,17 @@ auto_install() {
         echo "GRUB_GFXPAYLOAD_LINUX=keep"
         echo "GRUB_TIMEOUT_STYLE=menu"
         echo "GRUB_TERMINAL_OUTPUT=gfxterm"
-        [[ -n "$TIMEOUT" ]] && echo "GRUB_TIMEOUT=$TIMEOUT"
+        if [[ -n "$TIMEOUT" ]]; then echo "GRUB_TIMEOUT=$TIMEOUT"; fi
         echo "$MARK_END"
     } >> "$DEFAULT_GRUB"
     info "Updated $DEFAULT_GRUB"
 
     # grub-mkconfig has no setting for the console background, so a small hook
     # adds it right after 00_header (which loads the theme and its fonts).
+    if [[ -e "$GRUBD_DIR/$HOOK_NAME" ]]; then backup "$GRUBD_DIR/$HOOK_NAME"; else undo unhook "$GRUBD_DIR/$HOOK_NAME"; fi
     cat > "$GRUBD_DIR/$HOOK_NAME" <<EOF
 #!/bin/sh
-# Dawn of War GRUB theme: console window background.
+$HOOK_TAG
 # Added by install.sh. Remove with: sudo bash install.sh --uninstall
 set -e
 prefix="/usr"
@@ -319,18 +435,24 @@ auto_uninstall() {
         info "Restored $DEFAULT_GRUB"
     fi
     if [[ -f "$GRUBD_DIR/$HOOK_NAME" ]]; then
-        rm -f "$GRUBD_DIR/$HOOK_NAME"
-        info "Removed $GRUBD_DIR/$HOOK_NAME"
+        if is_our_hook "$GRUBD_DIR/$HOOK_NAME"; then
+            rm -f "$GRUBD_DIR/$HOOK_NAME"
+            info "Removed $GRUBD_DIR/$HOOK_NAME"
+        else
+            warn "left $GRUBD_DIR/$HOOK_NAME alone: it was not created by this installer"
+        fi
     fi
     remove_theme_dir
     if mkconfig="$(find_mkconfig)"; then regenerate "$mkconfig"; fi
 }
 
 remove_theme_dir() {
-    if [[ -d "$GRUB_DIR/themes/$THEME_NAME" ]]; then
-        rm -rf "$GRUB_DIR/themes/$THEME_NAME"
-        info "Removed $GRUB_DIR/themes/$THEME_NAME"
-    fi
+    local d
+    for d in "$GRUB_DIR/themes/$THEME_NAME" "$GRUB_DIR/themes/$THEME_NAME".bak-*; do
+        [[ -e "$d" || -L "$d" ]] || continue
+        if safe_remove "$d"; then info "Removed $d"; fi
+    done
+    return 0
 }
 
 regenerate() {
@@ -347,6 +469,7 @@ regenerate() {
 manual_install() {
     local cfg="$GRUB_DIR/grub.cfg" tmp
     [[ -f "$SNIPPET" ]] || die "$SNIPPET not found"
+    begin_txn
     copy_theme
 
     if [[ ! -f "$cfg" ]]; then
@@ -369,10 +492,18 @@ manual_install() {
     backup "$cfg"
     strip_block "$cfg"
     sed -i '1{/^$/d}' "$cfg"
-    tmp="$(mktemp)"
+    # write next to grub.cfg and rename: an interrupted write never leaves a half file
+    tmp="$(mktemp "$cfg.dow-XXXXXX")"
+    undo unhook "$tmp"
     { snippet_block; echo; cat "$cfg"; } > "$tmp"
-    cat "$tmp" > "$cfg"
-    rm -f "$tmp"
+    chmod --reference="$cfg" "$tmp" 2>/dev/null || true
+    chown --reference="$cfg" "$tmp" 2>/dev/null || true
+    if command -v grub-script-check >/dev/null 2>&1; then
+        grub-script-check "$tmp" || die "the new grub.cfg does not pass grub-script-check"
+    elif command -v grub2-script-check >/dev/null 2>&1; then
+        grub2-script-check "$tmp" || die "the new grub.cfg does not pass grub2-script-check"
+    fi
+    mv -f "$tmp" "$cfg"
     info "Theme block inserted into $cfg"
 
     if sed "/^$MARK_BEGIN\$/,/^$MARK_END\$/d" "$cfg" | grep -v '^[[:space:]]*#' | grep -qE '^[[:space:]]*(terminal_output[[:space:]]+console|set[[:space:]]+theme=)'; then
@@ -405,6 +536,7 @@ if [[ "$ACTION" == "print" ]]; then
 fi
 
 [[ $EUID -eq 0 ]] || die "run as root: sudo bash install.sh $*"
+take_lock
 find_grub_dir
 [[ -n "$MODE" ]] || MODE="$(detect_mode)"
 
@@ -421,6 +553,8 @@ fi
 
 choose_variant
 if [[ "$MODE" == auto ]]; then auto_install; else manual_install; fi
+commit_txn
+prune_theme_backups
 
 echo
 if (( ENABLED )); then

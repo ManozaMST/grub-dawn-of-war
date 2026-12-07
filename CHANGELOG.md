@@ -3,6 +3,21 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.3] - 2026-12-07
+
+### Added
+
+- Automatic rollback: if any step fails (including `grub-mkconfig`) or the install is interrupted, every change is undone.
+- Installer test suite (`tests/run-tests.sh`) with ShellCheck, run on every push by GitHub Actions.
+
+### Changed
+
+- The installer only removes theme directories it created (marked with `.installed-by-dow-theme`), never follows symlinks, and refuses to overwrite a foreign `06_dow_theme` hook.
+- A hand-written `grub.cfg` is validated with `grub-script-check` and replaced atomically.
+- Backups never overwrite each other; only the newest theme backup is kept, and uninstall removes them.
+- Lines like `export GRUB_GFXMODE=...` in `/etc/default/grub` are handled too.
+- Only one installer can run at a time.
+
 ## [1.2] - 2026-12-07
 
 ### Added
