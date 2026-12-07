@@ -3,6 +3,16 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.1] - 2026-12-07
+
+### Added
+
+- 11 new resolution variants for laptops and smaller screens:
+  - 16:9: 1366x768, 1600x900
+  - 16:10: 1280x800 (Steam Deck), 1440x900, 1680x1050, 2240x1400, 3072x1920, 3200x2000
+  - 3:2 (new aspect ratio): 2256x1504 and 2880x1920 (Framework Laptop 13), 2736x1824 (Surface)
+- Minimum font sizes, so the menu stays readable on small screens.
+
 ## [1.0] - 2026-12-07
 
 ### Added

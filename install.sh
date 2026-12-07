@@ -12,7 +12,7 @@
 #
 set -euo pipefail
 
-VERSION="1.0"
+VERSION="1.1"
 THEME_NAME="dow"
 MARK_BEGIN="### BEGIN dow-theme ###"
 MARK_END="### END dow-theme ###"
@@ -180,8 +180,8 @@ pick_variant() {
     done
     for v in $(variants); do
         vw="${v%x*}"; vh="${v#*x}"
-        # score: aspect difference first (x1000), then prefer the largest that fits
-        score=$(( ( (vw * 1000 / vh) - (w * 1000 / h) ) ))
+        # score: aspect difference first (in 1/100), then prefer the largest that fits
+        score=$(( ( (vw * 100 / vh) - (w * 100 / h) ) ))
         score=$(( (score < 0 ? -score : score) * 100000 ))
         if (( vw <= w && vh <= h )); then score=$(( score + (h - vh) )); else score=$(( score + 50000 + vh - h )); fi
         if [[ -z "$bestscore" ]] || (( score < bestscore )); then best="$v"; bestscore="$score"; fi
