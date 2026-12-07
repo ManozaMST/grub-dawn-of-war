@@ -3,6 +3,21 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.2] - 2026-12-07
+
+### Added
+
+- 7 new resolution variants:
+  - 4:3: 800x600, 1024x768, 1280x960, 1600x1200
+  - 5:4: 1280x1024
+  - 21:9 ultrawide: 2560x1080, 3440x1440 (battlefield extended on the left)
+
+### Changed
+
+- The all-in-one release package is now named `grub-dawn-of-war-all-in-one-v1.2.zip`.
+- Single-resolution packages point you to the Releases page when your screen needs another variant.
+- Tighter key hints and a countdown that stays on screen at 800x600.
+
 ## [1.1] - 2026-12-07
 
 ### Added

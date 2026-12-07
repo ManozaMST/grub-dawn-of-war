@@ -12,7 +12,7 @@
 #
 set -euo pipefail
 
-VERSION="1.1"
+VERSION="1.2"
 THEME_NAME="dow"
 MARK_BEGIN="### BEGIN dow-theme ###"
 MARK_END="### END dow-theme ###"
@@ -200,9 +200,13 @@ choose_variant() {
         if [[ -n "$display" ]]; then
             RES="$(pick_variant "$display")"
             info "Display: $display, using the $RES variant"
-            [[ "$RES" == "$display" ]] || warn "there is no exact $display variant; $RES is the closest. Use --resolution to pick another."
+            if [[ "$RES" != "$display" ]]; then
+                warn "there is no exact $display variant here; $RES is the closest. Use --resolution to pick another."
+                (( $(wc -l <<< "$list") > 1 )) || warn "this package holds one variant only. Get the one for your screen (or the all-in-one) from https://github.com/ManozaMST/grub-dawn-of-war/releases/latest"
+            fi
         elif (( ASSUME_YES )); then
             RES="1920x1080"
+            grep -qx "$RES" <<< "$list" || RES="$(head -n1 <<< "$list")"
             warn "could not detect your display resolution, using $RES. Use --resolution WxH to choose."
         else
             echo "Could not detect your display resolution. Available variants:"

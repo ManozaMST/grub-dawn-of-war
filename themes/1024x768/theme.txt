@@ -1,0 +1,75 @@
+# ==========================================================
+#  GRUB The Bootloader :: Dawn of War (2004) main menu theme
+#  Variant: 1024x768 (4:3). Positions are pixel-exact for this resolution.
+#  Unofficial fan work. See README.md for credits and licensing.
+# ==========================================================
+
+title-text: ""
+desktop-image: "background.jpg"
+desktop-color: "#000000"
+
+terminal-font: "DejaVu Sans Mono Regular 12"
+terminal-box: "terminal_box_*.png"
+terminal-left: "51"
+terminal-top: "92"
+terminal-width: "536"
+terminal-height: "580"
+terminal-border: "0"
+
+# ---------------- entries on the parchment ----------------
++ boot_menu {
+    left = 682
+    top = 322
+    width = 311
+    height = 345
+
+    item_font = "Andale Sans Bold 13"
+    selected_item_font = "Andale Sans Bold 13"
+    item_color = "#0c0a08"
+    selected_item_color = "#f4f0e6"
+
+    icon_width = 39
+    icon_height = 31
+    item_icon_space = -22
+    item_height = 43
+    item_padding = 0
+    item_spacing = 1
+
+    item_pixmap_style = "item_*.png"
+    # Highlight style:
+    #   "hover_*.png"  = meander frame with a white fill (mouse-over look, default)
+    #   "select_*.png" = meander frame with a red fill (clicked look)
+    # With hover_* you may prefer dark text: selected_item_color = "#0c0a08"
+    selected_item_pixmap_style = "hover_*.png"
+
+    scrollbar = false
+}
+
+# ---------------- bottom bar ----------------
+# "Select an Entry", the key hints, the quote, the motto and the version line are
+# baked into the background (anti-aliased game fonts). GRUB only draws the countdown.
++ label {
+    id = "__timeout__"
+    left = 0
+    top = 753
+    width = 1024
+    height = 15
+    align = "center"
+    font = "Andale Sans Bold 11"
+    color = "#c0c0c0"
+    text = "Booting in %d seconds"
+}
+
+# Countdown bar: the bar from the DoW loading screen (fills up as the timeout runs).
+# pbar_n/pbar_s are transparent margins that keep GRUB's minimum widget height
+# happy: the visible bar is 7 px tall.
++ progress_bar {
+    id = "__timeout__"
+    left = 392
+    top = 730
+    width = 241
+    height = 28
+    show_text = false
+    bar_style = "pbar_*.png"
+    highlight_style = "pfill_*.png"
+}

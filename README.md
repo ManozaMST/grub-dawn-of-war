@@ -7,9 +7,9 @@
 *For the Emperor!*
 
 [![GRUB 2](https://img.shields.io/badge/GRUB-2.x-4b5320?style=flat-square)](https://www.gnu.org/software/grub/)
-[![Resolutions](https://img.shields.io/badge/resolutions-768p%20to%204K-8b0000?style=flat-square)](#supported-resolutions)
+[![Resolutions](https://img.shields.io/badge/resolutions-600p%20to%204K-8b0000?style=flat-square)](#supported-resolutions)
 [![Tested on Arch Linux](https://img.shields.io/badge/tested%20on-Arch%20Linux-1793d1?style=flat-square&logo=archlinux&logoColor=white)](https://archlinux.org)
-[![Release](https://img.shields.io/badge/release-v1.1-2e7d32?style=flat-square)](../../releases/latest)
+[![Release](https://img.shields.io/badge/release-v1.2-2e7d32?style=flat-square)](../../releases/latest)
 [![License: MIT](https://img.shields.io/badge/code-MIT-c5a572?style=flat-square)](LICENSE)
 
 ![GRUB The Bootloader main menu](screenshots/menu.jpg)
@@ -31,7 +31,7 @@
 ## Features
 
 - 🛡️ **Pixel-exact recreation of the Dawn of War main menu**: the Space Marine, the riveted title panel and the parchment with the menu entries.
-- 🖥️ **18 hand-tuned variants from 1280×800 to 4K**, in 16:9, 16:10 and 3:2: desktop monitors, laptops, the Framework Laptop and the Steam Deck. The installer detects your display and picks the right one.
+- 🖥️ **25 hand-tuned variants from 800×600 to 4K**, in 16:9, 16:10, 3:2, 4:3, 5:4 and 21:9 ultrawide: desktop monitors, laptops, the Framework Laptop, the Steam Deck and old CRTs. The installer detects your display and picks the right one.
 - 📜 **Game-style menu entries.** Grey bars with a red Imperial stamp; the selected entry gets the meander frame, with a white fill (default) or the red "clicked" fill.
 - ⏳ **Loading-screen countdown.** The timeout is the green bar from the game's loading screen, filling up as the countdown runs.
 - 🔩 **Themed console.** The GRUB console (`c`) and the entry editor (`e`) open inside a metal frame with cables, over a dimmed battlefield.
@@ -54,24 +54,28 @@
     <td align="center"><img src="screenshots/console-16x9.jpg" alt="16:9 console"><br><sub><b>Console</b> on 16:9 (2560×1440)</sub></td>
     <td align="center"><img src="screenshots/menu-closeup.jpg" alt="Parchment close-up" height="320"><br><sub><b>Parchment</b> close-up</sub></td>
   </tr>
+  <tr>
+    <td align="center"><img src="screenshots/menu-ultrawide.jpg" alt="21:9 ultrawide variant"><br><sub><b>21:9 ultrawide</b> variant (3440×1440)</sub></td>
+    <td align="center"><img src="screenshots/menu-4x3.jpg" alt="4:3 variant"><br><sub><b>4:3</b> variant (1024×768)</sub></td>
+  </tr>
 </table>
 
 ## Supported resolutions
 
-GRUB can't scale a theme, so every resolution gets its own pixel-exact variant. The parchment always stays on the right edge, as in the game: on 16:9 screens the battlefield is wider, on 3:2 screens it is a little narrower.
+GRUB can't scale a theme, so every resolution gets its own pixel-exact variant. The parchment always stays on the right edge, as in the game: on 16:9 and 21:9 screens the battlefield is wider, on 3:2, 4:3 and 5:4 screens it is narrower.
 
-| 16:9 | 16:10 | 3:2 |
-| :---: | :---: | :---: |
-| 1366×768 | 1280×800 (Steam Deck) | 2256×1504 (Framework 13) |
-| 1600×900 | 1440×900 | 2736×1824 (Surface) |
-| 1920×1080 (Full HD) | 1680×1050 | 2880×1920 (Framework 13, 2.8K) |
-| 2560×1440 (QHD) | 1920×1200 | |
-| 3840×2160 (4K UHD) | 2240×1400 | |
-| | 2560×1600 | |
-| | 2880×1800 | |
-| | 3072×1920 | |
-| | 3200×2000 | |
-| | 3840×2400 | |
+| 16:9 | 16:10 | 3:2 | 4:3 and 5:4 | 21:9 |
+| :---: | :---: | :---: | :---: | :---: |
+| 1366×768 | 1280×800 (Steam Deck) | 2256×1504 (Framework 13) | 800×600 | 2560×1080 (UW-FHD) |
+| 1600×900 | 1440×900 | 2736×1824 (Surface) | 1024×768 | 3440×1440 (UW-QHD) |
+| 1920×1080 (Full HD) | 1680×1050 | 2880×1920 (Framework 13, 2.8K) | 1280×960 | |
+| 2560×1440 (QHD) | 1920×1200 | | 1600×1200 | |
+| 3840×2160 (4K UHD) | 2240×1400 | | 1280×1024 (5:4) | |
+| | 2560×1600 | | | |
+| | 2880×1800 | | | |
+| | 3072×1920 | | | |
+| | 3200×2000 | | | |
+| | 3840×2400 | | | |
 
 Laptops in particular often let GRUB use **only the panel's native resolution**, so pick (or let the installer pick) the exact variant for your screen.
 
@@ -97,7 +101,7 @@ sudo bash install.sh
 
 That's it. Reboot and the Emperor greets you.
 
-No git? Grab the package for your screen from the [latest release](../../releases/latest), for example `grub-dawn-of-war-1920x1080.zip` (a few MB, installer included), or the all-in-one `grub-dawn-of-war-v1.1.zip`. Unpack it and run `sudo bash install.sh` inside the folder.
+No git? Grab the package for your screen from the [latest release](../../releases/latest), for example `grub-dawn-of-war-1920x1080.zip` (a few MB, installer included), or the all-in-one `grub-dawn-of-war-all-in-one-v1.2.zip`. Unpack it and run `sudo bash install.sh` inside the folder.
 
 The installer detects your display resolution and installs the matching [variant](#supported-resolutions). It also looks at your `grub.cfg` and picks the right mode on its own:
 
